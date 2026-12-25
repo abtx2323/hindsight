@@ -102,8 +102,6 @@ export class Session {
     }
     this.parts = this.split(small);
     this.stats.kernelVariables = this.parts.reduce((n, p) => n + p.back.length, 0);
-    this.order = this.parts.map((_, i) => i);
-    this.current = 0;
   }
 
   /** Unknowns that never meet in a rule can be solved separately. */
@@ -155,6 +153,7 @@ export class Session {
     const { seed, style } = this.options;
     const isInput = new Set(this.inputs.map((w) => this.variable[w >> 1]));
     return [...groups.values()].map((g, k) => {
+      g.turn = k; // parts are solved in this order
       const log = this.proof && { push: (entry) => this.proof.push(entry.forget ? { forget: entry.forget.map((l) => g.back[l >> 1] * 2 + (l & 1)) } : entry.map((l) => g.back[l >> 1] * 2 + (l & 1))) };
       g.solver = new Solver(g.back.length, { seed: seed + k * 7919, style, proof: log || null });
       for (const c of g.clauses) g.solver.addClause(c);
@@ -176,7 +175,8 @@ export class Session {
   step(ms = Infinity) {
     const began = now();
     while (!this.settled) {
-      const part = this.parts.find((p) => p.found.length === 0);
+      let part = null;
+      for (const p of this.parts) if (p.found.length === 0 && (!part || p.turn < part.turn)) part = p;
       if (!part) {
         this.status = this.proving ? 'refuted' : 'consistent';
         break;
@@ -194,15 +194,22 @@ export class Session {
   advance(part, ms) {
     if (part.complete) return UNSAT;
     const result = part.solver.solve({ timeLimit: ms });
-    if (result === SAT) {
-      const { model } = part.solver;
-      part.found.push(model);
-      // Never offer the same answer twice.
-      const block = part.inputs.map((i) => i * 2 + (model[i] ? 1 : 0));
-      if (block.length === 0 || !part.solver.addClause(block)) part.complete = true;
-    }
+    if (result === SAT) this.remember(part, part.solver.model);
     if (result === UNSAT) part.complete = true;
     return result;
+  }
+
+  remember(part, model) {
+    part.found.push(model);
+    // Never offer the same answer twice.
+    const block = part.inputs.map((i) => i * 2 + (model[i] ? 1 : 0));
+    if (block.length === 0 || !part.solver.addClause(block)) part.complete = true;
+  }
+
+  /** Take over an answer that another searcher found for one of the parts. */
+  absorb(index, model) {
+    const part = this.parts[index];
+    if (part.found.length === 0 && model.length === part.back.length) this.remember(part, model);
   }
 
   /** Read the wires, either from a finished answer or from the solver's current hunch. */
