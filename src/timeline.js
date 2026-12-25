@@ -12,6 +12,7 @@ import * as int from './int.js';
 import { FALSE, TRUE } from './circuit.js';
 import { Collapse, HindsightError } from './errors.js';
 import { pixels } from './font.js';
+import { Solver, UNSAT } from './sat.js';
 import { Algebra, Bool, NOTHING, Num, Range, Text, Union, Vague, inWords, isBool, isList, isNumber, isOpen, isText, kindOf, show } from './values.js';
 
 class Var {
@@ -30,7 +31,7 @@ class Scope {
 
 class DeadEnd extends Error {} // no consistent timeline gets this far
 
-const LIMITS = { unroll: 256, calls: 200, steps: 60_000_000, gates: 4_000_000 };
+const LIMITS = { unroll: 256, calls: 200, steps: 8_000_000, gates: 4_000_000 };
 const ANYTHING = new Range(0, 65535);
 
 export class Timeline {
@@ -65,6 +66,7 @@ export class Timeline {
     this.depth = 0;
     this.steps = 0;
     this.node = null;
+    this.showing = null; // the print, draw or play being worked out
   }
 
   run() {
@@ -85,6 +87,7 @@ export class Timeline {
   require(wire, node, kind, message = null) {
     if (this.live) {
       if (wire === FALSE) {
+        this.refuseWhileShowing(node, message || 'This rule is broken.');
         this.broken.push({ line: node.line, kind, message });
         if (!this.ghost) throw new Collapse(message || 'This timeline contradicts itself.', node.line);
       }
@@ -99,10 +102,35 @@ export class Timeline {
   crash(node, message, hint = '') {
     if (!this.live && this.path === TRUE) throw new HindsightError(message, node, hint);
     if (this.live) {
+      this.refuseWhileShowing(node, message);
       this.broken.push({ line: node.line, kind: 'crash', message });
       throw new Collapse(message, node.line);
     }
     this.require(FALSE, node, 'crash', message);
+  }
+
+  /** Printing happens after the future is settled, so trouble there is an ordinary mistake. */
+  refuseWhileShowing(node, message) {
+    if (this.showing && !this.ghost) throw new HindsightError(message, node, `This went wrong while working out what to ${this.showing.type}.`);
+  }
+
+  show(node, action) {
+    if (!this.live) return;
+    this.showing = node;
+    action();
+    this.showing = null;
+  }
+
+  /**
+   * Can any timeline still be here? Asked now and then inside loops, so that they stop
+   * when the last possible timeline has left instead of running on in theory.
+   */
+  reachable() {
+    if (this.live || this.path === TRUE) return true;
+    const { clauses, variables } = this.circuit.toClauses([this.path, ...this.rules.map((r) => r.wire)]);
+    const solver = new Solver(variables, { style: 'focused' });
+    for (const c of clauses) if (!solver.addClause(c)) return false;
+    return solver.solve({ conflictLimit: 2000 }) !== UNSAT;
   }
 
   assign(variable, value) {
@@ -306,22 +334,20 @@ export class Timeline {
         this.sends.push({ node, path: this.path, mail: variable.mail, index: path, value: this.evaluate(node.value) });
         return;
       }
-      case 'print': {
-        if (!this.live) return;
-        this.output.push({ type: 'print', line: node.line, text: node.values.map((v) => show(this.evaluate(v))).join(' ') });
-        return;
-      }
-      case 'draw': {
-        if (this.live) this.output.push({ type: 'draw', line: node.line, grid: this.picture(this.evaluate(node.value), node) });
-        return;
-      }
-      case 'play': {
-        if (!this.live) return;
-        const frames = this.evaluate(node.value);
-        if (!Array.isArray(frames)) throw new HindsightError('"play" needs a list of pictures.', node);
-        this.output.push({ type: 'play', line: node.line, frames: frames.map((f) => this.picture(f, node)) });
-        return;
-      }
+      case 'print':
+        return this.show(node, () => {
+          this.output.push({ type: 'print', line: node.line, text: node.values.map((v) => show(this.evaluate(v))).join(' ') });
+        });
+      case 'draw':
+        return this.show(node, () => {
+          this.output.push({ type: 'draw', line: node.line, grid: this.picture(this.evaluate(node.value), node) });
+        });
+      case 'play':
+        return this.show(node, () => {
+          const frames = this.evaluate(node.value);
+          if (!Array.isArray(frames)) throw new HindsightError('"play" needs a list of pictures.', node);
+          this.output.push({ type: 'play', line: node.line, frames: frames.map((f) => this.picture(f, node)) });
+        });
       case 'do':
         this.evaluate(node.value, true);
         return;
@@ -381,10 +407,12 @@ export class Timeline {
           this.context.pop();
         };
         if (wire === TRUE) {
+          if (k > 0 && k % 64 === 0 && !this.reachable()) throw new DeadEnd();
           body();
           continue;
         }
-        if (++open > this.limits.unroll) {
+        if (++open % 8 === 0 && !this.reachable()) throw new DeadEnd();
+        if (open > this.limits.unroll) {
           this.cut = true;
           this.require(wire ^ 1, node, 'limit', `This loop ran more than ${this.limits.unroll} times.`);
           return;
@@ -850,6 +878,7 @@ export class Timeline {
       this.cut = true;
       this.require(FALSE, node, 'limit', `${f.name}() called itself more than ${this.limits.calls} times.`);
     }
+    if (this.depth > 0 && this.depth % 8 === 0 && !this.reachable()) throw new DeadEnd();
     this.tick(node);
     const { scope, frame, loop, handled } = this;
     const own = { returned: new Var(false), result: new Var(NOTHING) };
