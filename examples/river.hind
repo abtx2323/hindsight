@@ -1,0 +1,33 @@
+// A farmer, a wolf, a goat and a cabbage.
+//
+// The boat holds the farmer and one other. Left
+// alone, the wolf eats the goat and the goat eats
+// the cabbage. Remember how you will have done it.
+
+input trips = 7
+
+let things = ["wolf", "goat", "cabbage"]
+let cargo = trips from the future in things + ["nothing"]
+
+let across = [false, false, false]
+let farmer = false
+
+for t, item in cargo {
+  let from_side = farmer
+  farmer = not farmer
+  for i, thing in things {
+    if item == thing {
+      assert across[i] == from_side
+      across[i] = farmer
+    }
+  }
+  let wolf = across[0]
+  let goat = across[1]
+  let cabbage = across[2]
+  assert goat == farmer or goat != wolf
+  assert goat == farmer or goat != cabbage
+
+  print t + 1, if farmer then "->" else "<-", item
+}
+
+assert all(across)

@@ -1,0 +1,29 @@
+// SEND + MORE = MONEY
+//
+// Every letter is a different digit. Try your own
+// words. Most sums are impossible, and it will say so.
+
+input a = "SEND"
+input b = "MORE"
+input c = "MONEY"
+
+let letters = [ch for ch in upper(alphabet) if ch in a + b + c]
+let digit = len(letters) from the future in 0..9
+assert distinct(digit)
+
+fn value(word) {
+  let n = 0
+  for ch in word {
+    for i, l in letters {
+      if l == ch { n = n * 10 + digit[i] }
+    }
+  }
+  return n
+}
+
+for word in [a, b, c] {
+  assert value(word) >= 10 ** (len(word) - 1)
+}
+assert value(a) + value(b) == value(c)
+
+print value(a), "+", value(b), "=", value(c)

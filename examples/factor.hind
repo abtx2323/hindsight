@@ -1,0 +1,14 @@
+// Split a number into its factors.
+//
+// No clever algorithm. Just multiply the answer
+// and see if it was right.
+
+input n = 1022117
+
+let p = from the future in 2..n
+let q = from the future in 2..n
+
+assert p * q == n
+assert p <= q
+
+print n, "=", p, "x", q

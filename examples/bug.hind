@@ -1,0 +1,20 @@
+// The bug that hid in Java for nine years.
+//
+// Binary search needs the middle of two positions.
+// This formula looks obviously right.
+
+fn int32(x) = (x + 2 ** 31) mod 2 ** 32 - 2 ** 31
+
+fn middle(low, high) = int32(low + high) / 2
+
+let low = from the future in 0..2 ** 31 - 1
+let high = from the future in 0..2 ** 31 - 1
+assert low <= high
+
+print "low    =", low
+print "high   =", high
+print "middle =", middle(low, high)
+
+prove low <= middle(low, high) <= high
+
+// Now try: low + int32(high - low) / 2

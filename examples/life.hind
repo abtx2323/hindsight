@@ -1,0 +1,44 @@
+// What chaos becomes your name?
+//
+// Conway's Game of Life only runs forwards.
+// So ask the future for a past.
+
+input name = "CLAUDE"
+input generations = 3
+
+let now = pixels(name, 6, 3)
+let rows = 0..<len(now)
+let cols = 0..<len(now[0])
+
+// Life may stray at most 2 dots from a letter.
+let near = [r in 1..len(now) - 2 and
+            any([row[c + d] for row in now
+                 for d in -2..2 if c + d in cols])
+            for r in rows for c in cols]
+fn home(r, c) = near[r * len(cols) + c]
+
+fn alive(world, r, c) =
+  r in rows and c in cols and world[r][c]
+
+fn rule(world, r, c) {
+  let n = sum([alive(world, r + y, c + x)
+               for y in -1..1 for x in -1..1
+               if y != 0 or x != 0])
+  let next = n == 3 or n == 2 and world[r][c]
+  assert home(r, c) or not next
+  return next
+}
+
+let past = [[home(r, c) and
+             from the future in [false, true]
+             for c in cols] for r in rows]
+
+let history = [past]
+repeat generations {
+  let world = history[len(history) - 1]
+  history += [[[rule(world, r, c) for c in cols]
+               for r in rows]]
+}
+
+assert history[generations] == now
+play history

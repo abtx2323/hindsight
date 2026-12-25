@@ -11,6 +11,7 @@
 import * as int from './int.js';
 import { FALSE, TRUE } from './circuit.js';
 import { Collapse, HindsightError } from './errors.js';
+import { pixels } from './font.js';
 import { Algebra, Bool, NOTHING, Num, Range, Text, Union, Vague, inWords, isBool, isList, isNumber, isOpen, isText, kindOf, show } from './values.js';
 
 class Var {
@@ -582,22 +583,28 @@ export class Timeline {
 
   comprehension(node) {
     const out = [];
-    const outer = this.scope;
-    this.items(this.evaluate(node.list), node).forEach(({ guard, item }, k) => {
-      if (guard !== TRUE) throw new HindsightError('How long this list is depends on the future.', node, 'Loop over it with "for" instead.');
-      this.tick(node);
-      this.scope = new Scope(outer);
-      if (node.index) this.scope.vars.set(node.index, new Var(k));
-      this.scope.vars.set(node.item, new Var(item));
-      this.context.push(k);
-      if (node.condition) {
-        const keep = this.condition(node.condition);
-        if (keep !== TRUE && keep !== FALSE) throw new HindsightError('Which items are kept here depends on the future.', node.condition, 'Keep every item and use "if ... then ... else" to choose its value.');
-        if (keep === TRUE) out.push(this.evaluate(node.value));
-      } else out.push(this.evaluate(node.value));
-      this.context.pop();
-    });
-    this.scope = outer;
+    const level = (depth) => {
+      if (depth === node.loops.length) return void out.push(this.evaluate(node.value));
+      const { index, item: name, list, condition } = node.loops[depth];
+      const outer = this.scope;
+      this.items(this.evaluate(list), node).forEach(({ guard, item }, k) => {
+        if (guard !== TRUE) throw new HindsightError('How long this list is depends on the future.', node, 'Loop over it with "for" instead.');
+        this.tick(node);
+        this.scope = new Scope(outer);
+        if (index) this.scope.vars.set(index, new Var(k));
+        this.scope.vars.set(name, new Var(item));
+        this.context.push(k);
+        let keep = TRUE;
+        if (condition) {
+          keep = this.condition(condition);
+          if (keep !== TRUE && keep !== FALSE) throw new HindsightError('Which items are kept here depends on the future.', condition, 'Keep every item and use "if ... then ... else" to choose its value.');
+        }
+        if (keep === TRUE) level(depth + 1);
+        this.context.pop();
+      });
+      this.scope = outer;
+    };
+    level(0);
     return out;
   }
 
@@ -936,10 +943,19 @@ const letterCodes = (t, v, node, what) => {
   if (!letters) throw new HindsightError(`${what} needs text whose length is known.`, node);
   return letters;
 };
-const plainText = (f) => (t, [v], node) => {
-  if (v instanceof Union) return t.lift(v, (o) => plainText(f)(t, [o], node));
-  if (typeof v !== 'string') throw new HindsightError('This only works on text that is already known.', node);
-  return f(v);
+/** Rewrite text word by word, even where the words are not settled yet. */
+const rewrite = (f) => (t, [v], node) => {
+  if (typeof v === 'string') return f(v);
+  if (v instanceof Union) return t.lift(v, (o) => rewrite(f)(t, [o], node));
+  if (v instanceof Vague) return v;
+  if (!(v instanceof Text)) throw new HindsightError(`This works on text, not on ${kindOf(v)}.`, node);
+  return t.algebra.text(
+    v.parts.map((part) => {
+      if (!(part instanceof Num)) return rewrite(f)(t, [part], node);
+      const options = t.algebra.enumerate(part, 256);
+      return options ? t.algebra.combine(options.map((o) => ({ guard: o.guard, value: f(String.fromCodePoint(o.value)) }))) : new Vague('rewritten text');
+    }),
+  );
 };
 
 export const BUILTINS = {
@@ -1007,14 +1023,29 @@ export const BUILTINS = {
       return t.algebra.text(parts);
     },
   },
-  split: { takes: [1, 2], run: (t, [v, by = ' '], node) => plainText((s) => s.split(by))(t, [v], node) },
-  upper: { takes: [1, 1], run: plainText((s) => s.toUpperCase()) },
-  lower: { takes: [1, 1], run: plainText((s) => s.toLowerCase()) },
+  split: {
+    takes: [1, 2],
+    run: (t, [v, by = ' '], node) => {
+      if (typeof v !== 'string') throw new HindsightError('split() needs text that is already known.', node);
+      return v.split(by);
+    },
+  },
+  upper: { takes: [1, 1], run: rewrite((s) => s.toUpperCase()) },
+  lower: { takes: [1, 1], run: rewrite((s) => s.toLowerCase()) },
   reverse: {
     takes: [1, 1],
     run: (t, [v], node) => {
       if (isText(v)) return t.algebra.text(letterCodes(t, v, node, 'reverse()').reverse().map((c) => t.algebra.letter(c)));
       return t.algebra.expand(v, node).slice().reverse();
+    },
+  },
+  pixels: {
+    takes: [1, 3],
+    run: (t, [v, gap = 1, margin = 0], node) => {
+      if (typeof v !== 'string') throw new HindsightError('pixels() needs text that is already known.', node);
+      const dots = pixels(v, Number(gap), Number(margin));
+      if (!dots) throw new HindsightError(`I can only draw letters, digits and a few signs, not all of "${v}".`, node);
+      return dots;
     },
   },
   columns: {

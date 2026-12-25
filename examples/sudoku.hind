@@ -1,0 +1,28 @@
+// Sudoku, solved by checking the answer.
+
+let puzzle = ["53..7....",
+              "6..195...",
+              ".98....6.",
+              "8...6...3",
+              "4..8.3..1",
+              "7...2...6",
+              ".6....28.",
+              "...419..5",
+              "....8..79"]
+
+let board = 9 by 9 from the future in 1..9
+
+for r in 0..8 {
+  for c in 0..8 {
+    let clue = puzzle[r][c]
+    assert clue == "." or text(board[r][c]) == clue
+  }
+}
+for i in 0..8 {
+  assert distinct(board[i])
+  assert distinct([row[i] for row in board])
+  assert distinct([board[i / 3 * 3 + y][i mod 3 * 3 + x]
+                   for y in 0..2 for x in 0..2])
+}
+
+draw board

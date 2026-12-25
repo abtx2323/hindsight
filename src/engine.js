@@ -159,7 +159,8 @@ export class Session {
       g.solver = new Solver(g.back.length, { seed: seed + k * 7919, style, proof: log || null });
       for (const c of g.clauses) g.solver.addClause(c);
       g.inputs = g.back.map((v, i) => (isInput.has(v) ? i : -1)).filter((i) => i >= 0);
-      if (g.clauses.length === 0) for (const i of g.inputs) g.solver.suggest(i, g.solver.random() & 1024);
+      // Nothing but the message itself: any value will do, so don't always pick the first.
+      if (g.inputs.length === g.back.length) for (const i of g.inputs) g.solver.suggest(i, g.solver.random() & 1024);
       g.clauses = null;
       return g;
     });

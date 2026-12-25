@@ -1,0 +1,29 @@
+// The sentence that counts itself.
+//
+// To write it you need to know how many of each
+// letter it will contain. So ask the future, write
+// the sentence, count, and send the counts back.
+
+input name = "Claude"
+
+let hello = from the future in ["Hey", "Hello", "Dear", "Psst", "Look"]
+let thing = from the future in ["sentence", "line", "message", "note", "text"]
+let verb = from the future in ["contains", "has", "holds", "uses", "employs"]
+let total = 26 from the future in 0..40
+assert total[25] > 0
+
+let sentence = hello + " " + name + ", this " + thing + " " + verb + " "
+for i, n in total {
+  if i == 25 { sentence += "and " }
+  if n > 0 {
+    sentence += words(n) + " " + alphabet[i]
+    if n > 1 { sentence += "'s" }
+    sentence += if i < 25 then ", " else "."
+  }
+}
+
+for i, letter in alphabet {
+  send count(lower(sentence), letter) back to total[i]
+}
+
+print sentence

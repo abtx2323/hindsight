@@ -469,23 +469,27 @@ export function parse(source) {
       if (is(']')) return node('list', take(), { items: [] });
       const first = expression();
       if (is('for')) {
-        take();
-        let index = null;
-        let item = name('a loop variable');
-        if (is(',')) {
+        const loops = [];
+        while (is('for')) {
           take();
-          index = item;
-          item = name('a loop variable');
-        }
-        expect('in', 'after the loop variable');
-        const list = expression();
-        let condition = null;
-        if (is('if')) {
-          take();
-          condition = or();
+          let index = null;
+          let item = name('a loop variable');
+          if (is(',')) {
+            take();
+            index = item;
+            item = name('a loop variable');
+          }
+          expect('in', 'after the loop variable');
+          const list = expression();
+          let condition = null;
+          if (is('if')) {
+            take();
+            condition = or();
+          }
+          loops.push({ index, item, list, condition });
         }
         expect(']', 'to close the list');
-        return node('comprehension', token, { value: first, index, item, list, condition });
+        return node('comprehension', token, { value: first, loops });
       }
       const items = [first];
       while (is(',')) {
