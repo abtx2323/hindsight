@@ -35,7 +35,7 @@ test('life: the noise really becomes the name, by the ordinary rules', () => {
 
 test('sentence: it counts its own letters correctly', () => {
   // Any one name can be unlucky, so take the first of a few that works out quickly.
-  const names = ['Claude', 'Bo', 'Maria', 'Ada', 'Oliver', 'Jo'];
+  const names = ['World', 'Claude', 'Bo', 'Maria', 'Ada', 'Oliver', 'Jo'];
   const result = names.map((name) => ({ name, r: go('sentence', { name }, { timeLimit: 25_000, style: 'stable' }) })).find(({ r }) => r.status === 'consistent');
   assert.ok(result, 'no name worked out in time');
   const [sentence] = texts(result.r);
@@ -82,7 +82,7 @@ test('grandfather: impossible alone, fine across two universes', () => {
 test('bug: finds the overflow, and proves the repaired version', () => {
   const broken = go('bug');
   assert.equal(broken.status, 'refuted');
-  const [low, high, middle] = texts(broken).map((t) => Number(t.split('=')[1]));
+  const [low, high, middle] = texts(broken).map((t) => Number(t.split(' ').pop()));
   assert.equal(((low + high) | 0) >> 1, middle, 'real 32-bit arithmetic agrees');
   assert.ok(middle < low);
   const fixed = read('bug').replace('int32(low + high) / 2', 'low + int32(high - low) / 2');
@@ -91,8 +91,7 @@ test('bug: finds the overflow, and proves the repaired version', () => {
 
 test('magic: the multiplication really is a division', () => {
   for (const divisor of [3, 7, 10]) {
-    const line = texts(go('magic', { divisor }))[1];
-    const [, m, s] = /\* (\d+) \) >> (\d+)/.exec(line).map(Number);
+    const [, m, s] = /\* (\d+) \) >> (\d+)/.exec(texts(go('magic', { divisor })).join()).map(Number);
     for (let x = 0; x < 256; x++) assert.equal((x * m) >> s, Math.floor(x / divisor));
   }
 });
@@ -116,14 +115,14 @@ test('puzzles with one answer have one answer', () => {
     assert.deepEqual(session.countTimelines({ ms: 60_000 }), { count: BigInt(count), exact: true }, name);
   }
   assert.deepEqual(texts(go('money')), ['9567 + 1085 = 10652']);
-  assert.deepEqual(texts(go('quiz')), ['Answer key: B A B D D C']);
+  assert.deepEqual(texts(go('quiz')), ['The answers are:', 'B A B D D C']);
   assert.equal(go('money', { a: 'CATS', b: 'DOGS', c: 'BIRDS' }).status === 'unknown', false);
 });
 
 test('factor and bootstrap', () => {
   assert.deepEqual(texts(go('factor')), ['1022117 = 1009 x 1013']);
   assert.equal(go('factor', { n: 1013 }).status, 'paradox', 'a prime has no factors');
-  assert.match(texts(go('bootstrap'))[0], /^Now playing: ([A-G] ){11}[A-G]$/);
+  assert.match(texts(go('bootstrap'))[1], /^([A-G] ){11}[A-G]$/);
 });
 
 test('every example is covered here', () => {

@@ -1,7 +1,7 @@
 // Split a number into its factors.
 //
-// No clever algorithm. Just multiply the answer
-// and see if it was right.
+// No clever algorithm. Just multiply the
+// answer and see if it was right.
 
 input n = 1022117
 

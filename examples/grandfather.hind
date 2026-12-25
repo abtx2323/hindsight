@@ -1,15 +1,16 @@
 // The grandfather paradox.
 //
-// You go back and visit your grandfather. If he is
-// alive, you kill him. If he is dead, you were
-// never born, so nobody does.
+// You go back and visit your grandfather.
+// If he is alive, you kill him. If he is
+// dead, you were never born, so nobody does.
 
-let grandfather = from the future in ["alive", "dead"]
+let grandpa = from the future in
+              ["alive", "dead"]
 
-if grandfather == "alive" {
-  send "dead" back to grandfather
+if grandpa == "alive" {
+  send "dead" back to grandpa
 } else {
-  send "alive" back to grandfather
+  send "alive" back to grandpa
 }
 
-print "Grandfather is", grandfather
+print "Grandfather is", grandpa

@@ -15,14 +15,18 @@ let board = 9 by 9 from the future in 1..9
 for r in 0..8 {
   for c in 0..8 {
     let clue = puzzle[r][c]
-    assert clue == "." or text(board[r][c]) == clue
+    let digit = text(board[r][c])
+    assert clue == "." or clue == digit
   }
 }
+
 for i in 0..8 {
+  let y = i / 3 * 3
+  let x = i mod 3 * 3
   assert distinct(board[i])
   assert distinct([row[i] for row in board])
-  assert distinct([board[i / 3 * 3 + y][i mod 3 * 3 + x]
-                   for y in 0..2 for x in 0..2])
+  assert distinct([board[y + a][x + b]
+                   for a in 0..2 for b in 0..2])
 }
 
 draw board

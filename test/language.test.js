@@ -34,6 +34,12 @@ test('an ordinary program is just a program', () => {
   assert.equal(printed('print reverse("abc"), join(reverse([1, 2, 3]), "-"), upper("hey"), len("four")'), 'cba 3-2-1 HEY 4');
 });
 
+test('long lines can be wrapped', () => {
+  assert.equal(printed('let x = 1\n  + 2\n  + 3\nlet y = x *\n  2\nlet z = [\n  1,\n  2\n]\nprint x, y, z'), '6 12 [1, 2]');
+  assert.equal(printed('let ok = 1 < 2\n  and 2 < 3\nlet n = if ok\n  then "yes"\n  else "no"\nprint n'), 'yes');
+  assert.equal(printed('let x = 3 from the future\n  in 7..7\nprint x'), '[7, 7, 7]');
+});
+
 test('values arrive from the future', () => {
   assert.equal(printed('let x = from the future in 1..100\nassert x * x == 1764\nprint x'), '42');
   assert.equal(printed('let x, y = from the future in 0..20\nassert x + y == 20 and x - y == 6\nprint x, y'), '13 7');

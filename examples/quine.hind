@@ -1,11 +1,11 @@
 // The program nobody wrote.
 //
 // Receive a program from the future. Run it.
-// Send whatever it printed back in time, as the
-// program. The only history that holds together
-// is a program that prints itself.
+// Send whatever it printed back in time, as
+// the program. The only history that holds
+// together is a program that prints itself.
 //
-// The little language it is written in:
+// The tiny language it is written in:
 //   (...)  put this text on the stack
 //   :      copy the top of the stack
 //   a      wrap the top in brackets
@@ -15,7 +15,7 @@ input size = 10
 
 let program = size from the future in "():aS"
 
-// A text that can grow: how long it is, and room.
+// Text that can grow: its length, and room.
 let empty = [0, "." * size]
 fn add(line, ch) {
   line[1][line[0]] = ch
@@ -24,7 +24,9 @@ fn add(line, ch) {
 }
 fn glue(line, more) {
   for i in 0..<size {
-    if i < more[0] { line = add(line, more[1][i]) }
+    if i < more[0] {
+      line = add(line, more[1][i])
+    }
   }
   return line
 }
@@ -49,8 +51,8 @@ for ch in program {
     top += 1
   }
   else if ch == "a" {
-    let inner = glue(add(empty, "("), stack[top])
-    stack[top] = add(inner, ")")
+    let open = add(empty, "(")
+    stack[top] = add(glue(open, stack[top]), ")")
   }
   else if ch == "S" {
     output = glue(output, stack[top])

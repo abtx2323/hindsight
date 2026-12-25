@@ -1,7 +1,7 @@
-// Compilers hate dividing. Instead of x / 10 they
+// Compilers avoid dividing. For x / 10 they
 // multiply by a magic number and shift.
 //
-// Where do magic numbers come from? The future.
+// Where do magic numbers come from?
 
 input divisor = 10
 
@@ -9,8 +9,10 @@ let magic = from the future in 1..4095
 let shift = from the future in 0..16
 
 for x in 0..255 {
-  assert (x * magic) >> shift == x / divisor
+  let trick = (x * magic) >> shift
+  assert trick == x / divisor
 }
 
 print "For any byte x:"
-print "x /", divisor, "== (x *", magic, ") >>", shift
+print "x /", divisor, "is the same as"
+print "(x *", magic, ") >>", shift

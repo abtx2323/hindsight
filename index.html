@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hindsight playground</title>
+<meta name="claude:search" content="Playground for Hindsight, a small programming language with time travel: programs receive answers from their own future and only have to check them. Pick a program on a metro-style line map, run it, and watch real guesses flicker on a split-flap station board until a consistent timeline locks in. A code editor and online compiler that runs in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A programming language with time travel. Receive the answer from the future, check it, and the timelines where it was wrong never happened.">
+<meta name="theme-color" content="#ffc917">
+<link rel="icon" href="playground/icon.svg" type="image/svg+xml">
+<link rel="preload" href="playground/fonts/hind-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="playground/style.css">
+</head>
+<body>
+
+<header>
+  <h1>Hindsight</h1>
+  <p>A programming language with time travel. Receive the answer from the future and check it. The timelines where it was wrong never happened.</p>
+</header>
+
+<nav aria-label="Programs"><div id="stops"></div></nav>
+
+<main>
+  <section class="hall" aria-labelledby="title">
+    <div class="arrivals">
+      <h2 id="title">What chaos becomes your name?</h2>
+      <p id="blurb"></p>
+      <div class="board"><canvas id="board" role="img" aria-label="Arrivals board" aria-describedby="result"></canvas></div>
+      <div id="scrub" hidden>
+        <label for="frame" id="when">Now</label>
+        <input id="frame" type="range" min="0" max="3" value="0" step="1">
+      </div>
+      <p id="status" role="status" data-kind="wait">Loading</p>
+      <pre id="notes"></pre>
+      <output id="result" class="unseen"></output>
+      <form id="controls">
+        <div id="inputs"></div>
+        <div class="buttons">
+          <button id="run" class="main" type="submit">Run</button>
+          <button id="again" type="button" hidden>Another timeline</button>
+          <button id="universes" type="button" hidden>Try 2 universes</button>
+          <button id="sound" class="quiet" type="button" aria-pressed="false">Sound off</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="program">
+      <div class="bar">
+        <h3>The program</h3>
+        <button id="reset" class="quiet" type="button" hidden>Undo changes</button>
+        <button id="edit" class="quiet" type="button" aria-pressed="false">Edit</button>
+      </div>
+      <div id="listing" data-state="idle">
+        <div class="sheet">
+          <svg class="loops" aria-hidden="true"></svg>
+          <ol class="lines"></ol>
+          <textarea id="source" aria-label="Program source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+        </div>
+      </div>
+      <p id="under"></p>
+    </div>
+  </section>
+
+  <section class="how">
+    <div class="wrap">
+      <h2>There is no time machine. There is something odder.</h2>
+      <ol class="route">
+        <li><h3>You only write the check</h3><p>A Hindsight program says what must be true about an answer. Nobody writes the search for it.</p></li>
+        <li><h3>Every future runs at once</h3><p>A value nobody knows yet is a bundle of wires. The program runs on wires instead of numbers, taking both sides of every "if", and comes out as one logic circuit.</p></li>
+        <li><h3>The circuit becomes a puzzle</h3><p>Tens of thousands of true-or-false rules. A simplifier argues most of them away before anyone starts to search.</p></li>
+        <li><h3>Bad timelines collapse</h3><p>A solver guesses, follows the consequences into a contradiction, learns a new rule from it and jumps back. The flicker on the board is that search: its real guesses, as it makes them.</p></li>
+        <li><h3>Then it really runs</h3><p>The surviving answer goes through the ordinary program and every rule is checked again. When nothing survives there is a proof, and a separate checker can verify it.</p></li>
+      </ol>
+      <p class="aside">All of it is plain JavaScript with no dependencies, running on this page. Nothing is looked up, and nothing you type leaves your device.</p>
+    </div>
+  </section>
+
+  <section class="phrases">
+    <div class="wrap">
+      <h2>The whole trick, in six phrases</h2>
+      <dl>
+        <div><dt><code>let x = from the future in 1..100</code></dt><dd>A value arrives before anything has worked it out. You say what it may be.</dd></div>
+        <div><dt><code>send total back to x</code></dt><dd>Close the loop. What you send back has to be what arrived.</dd></div>
+        <div><dt><code>assert x * x == 1764</code></dt><dd>If this turns out false, this timeline never happened.</dd></div>
+        <div><dt><code>paradox</code></dt><dd>Getting here is impossible, so every timeline that would is gone.</dd></div>
+        <div><dt><code>prove x + y == y + x</code></dt><dd>Hunt for a timeline where this fails. If there is none, it is a theorem.</dd></div>
+        <div><dt><code>print</code>, <code>draw</code>, <code>play</code></dt><dd>Only the timeline that survives gets to say anything.</dd></div>
+      </dl>
+      <p>The rest is an ordinary small language with variables, lists, text, loops and functions. Whole numbers never overflow. Change any program above and run it.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Hindsight is open source under the MIT license. <a id="source-link" href="#life" hidden>Read the source on GitHub</a></p>
+    <p>The idea of computing with time loops comes from Hans Moravec, Todd Brun and David Deutsch. The self-counting sentence is Lee Sallows' invention; in 1983 he built a machine to find one.</p>
+  </div>
+</footer>
+
+<script type="module" src="playground/app.js"></script>
+</body>
+</html>

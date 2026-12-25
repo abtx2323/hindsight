@@ -5,8 +5,8 @@
 //     let n = from the future in 2..99
 //     send count(text, "e") back to n
 //
-// Statements end at the end of a line. Lines may be wrapped inside brackets or after
-// an operator. Comments start with // or #.
+// Statements end at the end of a line. Lines may be wrapped inside brackets, and before
+// or after an operator. Comments start with // or #.
 
 import { HindsightError } from './errors.js';
 import * as int from './int.js';
@@ -19,6 +19,9 @@ const KEYWORDS = new Set([
 const SYMBOLS = ['..<', '**', '..', '==', '!=', '<=', '>=', '<<', '>>', '+=', '-=', '*=', '=', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', ')', '[', ']', '{', '}', ',', ':'];
 const CONTINUES = new Set(['..<', '**', '..', '==', '!=', '<=', '>=', '<<', '>>', '+=', '-=', '*=', '=', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^', '~', '(', '[', '{', ',', ':', 'and', 'or', 'not', 'mod', 'in', 'then', 'else']);
 
+// A line that begins with one of these carries on from the line above.
+const CARRIES_ON = new Set(['..<', '**', '..', '==', '!=', '<=', '>=', '<<', '>>', '<', '>', '+', '-', '*', '/', '%', '&', '|', '^', 'and', 'or', 'mod', 'in', 'then', 'else']);
+
 // ------------------------------------------------------------------- tokens
 
 export function tokenize(source) {
@@ -28,7 +31,11 @@ export function tokenize(source) {
   let start = 0;
   let depth = 0;
   const at = (from = i) => ({ line, column: from - start + 1 });
-  const push = (type, value, from) => tokens.push({ type, value, ...at(from), end: i - start + 1 });
+  const push = (type, value, from) => {
+    const last = tokens[tokens.length - 1];
+    if (type !== 'text' && type !== 'name' && CARRIES_ON.has(value) && last?.type === 'newline' && last.value !== ';') tokens.pop();
+    tokens.push({ type, value, ...at(from) });
+  };
 
   const newline = () => {
     const last = tokens[tokens.length - 1];

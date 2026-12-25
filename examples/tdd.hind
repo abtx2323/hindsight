@@ -1,38 +1,43 @@
 // Time-travel driven development.
 //
-// Write the tests. Receive the code.
-// This asks for |x| without a single "if", in three
-// steps, the way a compiler would do it.
+// Write the tests. Receive the code. This
+// one wants |x| without a single "if", the
+// way a compiler would do it.
 
-let tests = [[5, 5], [-5, 5], [0, 0], [-128, 128],
-             [127, 127], [-1, 1], [64, 64], [-77, 77]]
+let tests = [[5, 5], [-5, 5], [0, 0],
+             [-128, 128], [127, 127], [-1, 1],
+             [64, 64], [-77, 77]]
 input steps = 3
 
-let ops = ["+", "-", "^", "&", ">>"]
 let names = ["x", "7", "a", "b", "c", "d"]
+let signs = ["+", "-", "^", "&", ">>"]
 
-// Each step: which operation, on which two values.
+// Each step: which operation, on which two
+// of the values known so far.
 let op = steps from the future in 0..4
 let left = steps from the future in 0..steps
 let right = steps from the future in 0..steps
 
-fn compute(op, p, q) =
+fn apply(op, p, q) =
   if op == 0 then p + q else
   if op == 1 then p - q else
   if op == 2 then p ^ q else
-  if op == 3 then p & q else
-  p >> 7
+  if op == 3 then p & q else p >> 7
 
 for test in tests {
   let known = [test[0], 7]
   for i in 0..<steps {
-    assert left[i] < i + 2 and right[i] < i + 2
-    assert (op[i] == 4) == (right[i] == 1)
-    known += [compute(op[i], known[left[i]], known[right[i]])]
+    let l = left[i]
+    let r = right[i]
+    assert l < i + 2 and r < i + 2
+    assert (op[i] == 4) == (r == 1)
+    known += [apply(op[i], known[l], known[r])]
   }
   assert known[steps + 1] == test[1]
 }
 
 for i in 0..<steps {
-  print names[i + 2], "=", names[left[i]], ops[op[i]], names[right[i]]
+  let l = names[left[i]]
+  let r = names[right[i]]
+  print names[i + 2], "=", l, signs[op[i]], r
 }

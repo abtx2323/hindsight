@@ -1,11 +1,12 @@
 // The bootstrap paradox.
 //
-// You receive a melody from the future, play it all
-// your life, and finally send it back to yourself.
-// Perfectly consistent. So who composed it?
+// You receive a melody from the future,
+// play it all your life, and finally send
+// it back to yourself. So who composed it?
 
 let melody = 12 from the future in "CDEFGAB"
 
-print "Now playing:", join([note for note in melody], " ")
+print "Now playing"
+print join([note for note in melody], " ")
 
 send melody back to melody

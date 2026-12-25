@@ -1,12 +1,14 @@
-// Eight queens, none attacking another.
-// Press "another timeline": there are exactly 92.
+// Queens that never attack each other.
+// On an 8 by 8 board there are exactly 92
+// ways. Keep asking for another timeline.
 
-input n = 8
+input size = 8
 
-let queen = n from the future in 0..<n
+let spots = 0..<size
+let queen = size from the future in spots
 
 assert distinct(queen)
 assert distinct([q + r for r, q in queen])
 assert distinct([q - r for r, q in queen])
 
-draw [[c == queen[r] for c in 0..<n] for r in 0..<n]
+draw [[c == q for c in spots] for q in queen]

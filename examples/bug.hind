@@ -1,20 +1,23 @@
 // The bug that hid in Java for nine years.
 //
-// Binary search needs the middle of two positions.
-// This formula looks obviously right.
-
-fn int32(x) = (x + 2 ** 31) mod 2 ** 32 - 2 ** 31
+// Binary search needs the middle of two
+// positions. This looks obviously right.
 
 fn middle(low, high) = int32(low + high) / 2
 
-let low = from the future in 0..2 ** 31 - 1
-let high = from the future in 0..2 ** 31 - 1
-assert low <= high
+// Sums wrap around, as they do in Java.
+fn int32(x) =
+  (x + 2 ** 31) mod 2 ** 32 - 2 ** 31
 
-print "low    =", low
-print "high   =", high
-print "middle =", middle(low, high)
+let largest = 2 ** 31 - 1
+let low = from the future in 0..largest
+let high = from the future in low..largest
 
-prove low <= middle(low, high) <= high
+let mid = middle(low, high)
+print "low  ", low
+print "high ", high
+print "mid  ", mid
+
+prove low <= mid <= high
 
 // Now try: low + int32(high - low) / 2
