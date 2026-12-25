@@ -13,7 +13,7 @@ import { Collapse, HindsightError } from '../src/errors.js';
 import { parse } from '../src/parser.js';
 import { Timeline } from '../src/timeline.js';
 
-const ROUNDS = Number(process.env.FUZZ || 1500);
+const ROUNDS = Number(process.env.FUZZ || 2500);
 const SEED = Number(process.env.SEED || 1);
 
 function generator(seed) {

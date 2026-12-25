@@ -11,23 +11,33 @@ import { SOURCES } from './sources.js';
 
 const $ = (id) => document.getElementById(id);
 const number = (n) => Number(n).toLocaleString('en-US');
+const many = (n, one, more = `${one}s`) => `${number(n)} ${Number(n) === 1 ? one : more}`;
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ------------------------------------------------------------- who does the work
 
-let workersFail = false;
+// Background workers keep the page smooth and use several cores. Some places a page can
+// be shown are picky about them, so there is a second way to start one, and if that
+// fails too the search runs right here in small slices.
+const SCRIPT = new URL('../src/worker.js', import.meta.url).href;
+const WRAPPER = `const early = [];
+self.onmessage = (event) => early.push(event);
+import(${JSON.stringify(SCRIPT)}).then(() => early.forEach((event) => self.onmessage(event)));`;
+const WAYS = [
+  () => new Worker(SCRIPT, { type: 'module' }),
+  () => new Worker(URL.createObjectURL(new Blob([WRAPPER], { type: 'text/javascript' }))),
+];
+let way = 0;
+let alive = false; // has any worker ever answered?
 
 function webWorker() {
-  const worker = new Worker(new URL('../src/worker.js', import.meta.url), { type: 'module' });
+  const mine = way;
+  const worker = WAYS[mine]();
+  worker.onerror = () => tryNextWay(mine);
   return {
     post: (m) => worker.postMessage(m),
     onMessage: (f) => {
-      worker.onmessage = (event) => f(event.data);
-      worker.onerror = () => {
-        if (workersFail) return;
-        workersFail = true;
-        run(); // this browser won't start workers here: do it on the page instead
-      };
+      worker.onmessage = ({ data }) => (data.type === 'hello' ? (alive = true) : f(data));
     },
     end: () => worker.terminate(),
   };
@@ -39,18 +49,26 @@ function localWorker() {
   return { post: (m) => void searcher.receive(m), onMessage: (f) => (listen = f), end: () => searcher.stop() };
 }
 
+function tryNextWay(failed) {
+  if (alive || way !== failed) return;
+  way++;
+  if (searching) run({ universes: worlds });
+}
+
 let crew = null;
 function newCrew(seed) {
-  const cores = navigator.hardwareConcurrency || 4;
-  if (!workersFail) {
+  while (!alive && way < WAYS.length) {
     try {
-      const probe = new Crew(webWorker, { size: Math.max(2, Math.min(6, cores - 1)), seed });
-      return probe;
+      webWorker().end();
+      setTimeout(tryNextWay, 3000, way); // in case nobody ever answers
+      break;
     } catch {
-      workersFail = true;
+      way++;
     }
   }
-  return new Crew(localWorker, { size: 1, seed, slice: 12, show: 110 });
+  if (way === WAYS.length) return new Crew(localWorker, { size: 1, seed, slice: 12, show: 110 });
+  const cores = navigator.hardwareConcurrency || 4;
+  return new Crew(webWorker, { size: Math.max(2, Math.min(6, cores - 1)), seed });
 }
 
 // ------------------------------------------------------------------------ state
@@ -164,7 +182,7 @@ function idle() {
   listing.state('idle');
 }
 
-function run({ universes = 1, reseed = false } = {}) {
+function run({ universes = 1, reseed = false, edited = false } = {}) {
   crew?.dismiss();
   stopFilm();
   if (reseed) seed++;
@@ -184,10 +202,11 @@ function run({ universes = 1, reseed = false } = {}) {
   crew = newCrew(seed);
   crew.start(source(), { inputs: values(), worlds }, {
     ready: ({ stats }) => {
-      $('under').textContent = `Your program became ${number(stats.wires)} wires and ${number(stats.clauses)} true-or-false rules, simplified to ${number(stats.kernelClauses)}.`;
+      $('under').textContent = became(stats);
+      if (edited) $('title').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
     },
     progress: ({ collapsed, ghost, member }) => {
-      status('wait', `Delayed. ${number(collapsed)} timelines have collapsed so far.`);
+      status('wait', `Delayed. ${many(collapsed, 'timeline')} collapsed so far.`);
       voice = Math.min(voice, member);
       if (member !== voice || !ghost) return;
       const now = performance.now();
@@ -200,7 +219,7 @@ function run({ universes = 1, reseed = false } = {}) {
     done: finish,
     last: () => {
       buttons({ again: false });
-      status('good', `On time. That was the last one: ${number(visited)} timelines in all.`);
+      status('good', `On time. That was the last one of ${number(visited)}.`);
     },
     count: (message) => {
       counted = message;
@@ -216,10 +235,17 @@ function run({ universes = 1, reseed = false } = {}) {
       buttons({});
       listing.state('idle');
       if (error.line) listing.flag([error.line], 'blame');
-      status('bad', `${error.line ? `Line ${error.line}: ` : ''}${error.message} ${error.hint || ''}`.trim());
+      const text = `${error.line ? `Line ${error.line}: ` : ''}${error.message} ${error.hint || ''}`.trim();
+      status('bad', text);
+      $('under').textContent = text;
       board.text([error.internal ? 'Out of service' : "This program can't start"], {});
     },
   });
+}
+
+function became({ wires, clauses, kernelClauses }) {
+  const left = kernelClauses ? `Simplifying left ${number(kernelClauses)}.` : 'Simplifying alone settled it.';
+  return `This program became ${many(wires, 'wire')} and ${many(clauses, 'true-or-false rule')}. ${left}`;
 }
 
 let lastStatus = '';
@@ -229,7 +255,7 @@ function finish({ status: outcome, worlds: runs, collapsed, stats, time, cut, ag
   if (again) visited++;
   const hasLoops = (listing.plan?.loops.length ?? 0) > 0;
   const seconds = (time.build + time.solve) / 1000;
-  $('under').textContent = `Your program became ${number(stats.wires)} wires and ${number(stats.clauses)} true-or-false rules, simplified to ${number(stats.kernelClauses)}. ${number(collapsed)} timelines collapsed. The search took ${seconds < 0.1 ? 'under a tenth of a second' : `${seconds.toFixed(1)} seconds`}.`;
+  $('under').textContent = `${became(stats)} It took ${seconds < 0.1 ? 'under a tenth of a second' : `${seconds.toFixed(1)} seconds`}.`;
 
   if (outcome === 'consistent' || outcome === 'refuted') {
     listing.state(outcome === 'consistent' ? 'good' : 'bad');
@@ -242,7 +268,7 @@ function finish({ status: outcome, worlds: runs, collapsed, stats, time, cut, ag
       status('bad', 'Disproved. In this timeline the marked line is false.');
       return;
     }
-    status('good', collapsed ? `On time. ${number(collapsed)} other timelines collapsed.` : 'On time, at the first attempt.');
+    status('good', collapsed ? `On time. ${many(collapsed, 'other timeline')} collapsed.` : 'On time, at the first attempt.');
     if (counted) tellCount();
     else crew.ask({ type: 'count', ms: 350, limit: 1000 });
     return;
@@ -251,7 +277,7 @@ function finish({ status: outcome, worlds: runs, collapsed, stats, time, cut, ag
   if (outcome === 'proved') {
     listing.state('good');
     buttons({});
-    board.text(['Proved', '', cut ? 'True in every timeline within the loop limit' : 'True in every possible timeline'], {});
+    board.text(['Proved', cut ? 'True within the loop limit' : 'True in every timeline'], {});
     say('Proved. True in every possible timeline.');
     status('good', cut ? 'Proved, for every timeline that fits the loop limit.' : 'Proved. No timeline exists where it fails.');
     return;
@@ -259,7 +285,7 @@ function finish({ status: outcome, worlds: runs, collapsed, stats, time, cut, ag
   listing.state('bad');
   buttons({ universes: hasLoops && worlds < 8 ? worlds + 1 : 0 });
   const across = worlds > 1 ? ` across ${worlds} universes` : '';
-  board.text(['Cancelled', '', `Paradox${across}`], {});
+  board.text(['Cancelled', `Paradox${across}`], {});
   say(`Paradox. No consistent timeline exists${across}.`);
   status('bad', cut ? 'Cancelled. No timeline works within the loop limit.' : `Cancelled. No consistent timeline exists${across}.`);
   crew.ask({ type: 'blame', ms: 2500 });
@@ -404,7 +430,7 @@ $('edit').addEventListener('click', () => {
   if (on) listing.editor.focus();
   else {
     listing.editor.blur();
-    run();
+    run({ edited: true });
   }
 });
 $('sound').addEventListener('click', () => {
@@ -426,14 +452,6 @@ listing.editor.addEventListener('keydown', (event) => {
     run();
   }
 });
-
-// On GitHub Pages the address says where the source lives.
-const home = /^([\w-]+)\.github\.io$/.exec(location.hostname);
-if (home) {
-  const link = $('source-link');
-  link.href = `https://github.com/${home[1]}/${location.pathname.split('/')[1] || ''}`;
-  link.hidden = false;
-}
 
 const fromAddress = () => CATALOG.find((p) => `#${p.id}` === location.hash)?.id;
 window.addEventListener('hashchange', () => choose(fromAddress() || CATALOG[0].id));

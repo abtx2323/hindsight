@@ -11,7 +11,7 @@ export const CATALOG = [
     id: 'sentence',
     stop: 'Sentence',
     title: 'A sentence that counts itself',
-    blurb: 'To write it, you must already know how many of each letter it will contain. So the counts arrive first. This is a hard one: give it up to a minute.',
+    blurb: 'To write it, you must already know how many of each letter it will contain. So the counts arrive first. Put your own name in. A hard one: it can take a few seconds.',
   },
   {
     id: 'quine',

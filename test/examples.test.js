@@ -91,7 +91,7 @@ test('bug: finds the overflow, and proves the repaired version', () => {
 
 test('magic: the multiplication really is a division', () => {
   for (const divisor of [3, 7, 10]) {
-    const [, m, s] = /\* (\d+) \) >> (\d+)/.exec(texts(go('magic', { divisor })).join()).map(Number);
+    const [, m, s] = /\* (\d+)\) >> (\d+)/.exec(texts(go('magic', { divisor })).join()).map(Number);
     for (let x = 0; x < 256; x++) assert.equal((x * m) >> s, Math.floor(x / divisor));
   }
 });

@@ -14,5 +14,5 @@ for x in 0..255 {
 }
 
 print "For any byte x:"
-print "x /", divisor, "is the same as"
-print "(x *", magic, ") >>", shift
+print "x / " + divisor + " is the same as"
+print "(x * " + magic + ") >> " + shift

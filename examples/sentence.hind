@@ -7,25 +7,27 @@
 
 input name = "World"
 
-let hello = from the future in
-  ["Hello", "Hey", "Dear", "Psst", "Look"]
+// Stretchy words give the future some slack.
+let psst = from the future in
+  ["Psst", "Pssst", "Psssst", "Pssssst"]
+let long = from the future in
+  ["long", "loong", "looong", "loooong"]
 let thing = from the future in
-  ["sentence", "line", "message",
-   "note", "text"]
+  ["sentence", "line", "message", "note"]
 let verb = from the future in
-  ["contains", "has", "holds",
-   "uses", "employs"]
+  ["contains", "has", "holds", "uses"]
 let total = 26 from the future in 0..40
 
-let sentence = hello + " " + name + ", this "
-sentence += thing + " " + verb + " "
+let sentence = psst + ", " + name + "! This "
+sentence += long + " " + thing + " " + verb
 
 for i, n in total {
-  if i == 25 { sentence += "and " }
+  if i == 25 { sentence += " and" }
   if n > 0 {
-    sentence += words(n) + " " + alphabet[i]
+    sentence += " " + words(n) + " "
+    sentence += alphabet[i]
     if n > 1 { sentence += "'s" }
-    sentence += if i < 25 then ", " else "."
+    sentence += if i < 25 then "," else "."
   }
 }
 assert total[25] > 0

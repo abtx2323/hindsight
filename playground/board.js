@@ -31,6 +31,7 @@ export class Board {
     this.rows = 0;
     this.tentative = false;
     this.minimum = 0; // rows, so that the board doesn't jump about during a search
+    this.tallest = 380; // pixels, for pictures
     this.atlas = new Map();
     this.running = false;
     this.onFlip = null;
@@ -87,31 +88,32 @@ export class Board {
 
   arrangeText(width) {
     const pad = width < 500 ? 8 : 14;
+    const room = width - 2 * pad;
     const longest = Math.max(1, ...this.lines.map((l) => l.length));
-    let columns = Math.max(18, Math.min(44, Math.round(width / 16)));
-    if (this.spaced) columns = Math.max(longest + 2, 11);
-    const size = Math.min(this.spaced ? 34 : 26, (width - 2 * pad) / columns);
-    if (!this.spaced) columns = Math.floor((width - 2 * pad) / size);
-    const wrapped = this.spaced ? this.lines : this.lines.flatMap((l) => wrap(l, columns));
-    const needed = Math.max(wrapped.length + (this.spaced ? 0 : 0), this.spaced ? 1 : 7);
-    this.minimum = Math.min(18, Math.max(this.minimum, needed));
-    const rows = this.minimum;
+    const usual = Math.max(18, Math.min(44, Math.round(width / 14)));
+    // A short message gets big flaps in the middle of the board. A grid is centred too.
+    const short = !this.spaced && this.lines.length <= 3 && longest <= usual * 0.8;
+    const centred = short || this.spaced;
+    let columns = this.spaced ? Math.max(longest + 2, 11) : short ? Math.max(longest + 2, 14) : usual;
+    const size = Math.min(this.spaced ? 34 : short ? 40 : 24, room / columns);
+    if (short) columns = Math.floor(room / size + 0.01);
+    const height = Math.round(size * (this.spaced ? 1.45 : 1.66));
+
+    const wrapped = centred ? this.lines : this.lines.flatMap((l) => wrap(l, columns));
+    let rows = wrapped.length;
+    if (short) {
+      rows = Math.max(rows, Math.floor(200 / height));
+      if ((rows - wrapped.length) % 2) rows++;
+    } else if (!this.spaced) rows = this.minimum = Math.min(18, Math.max(this.minimum, rows, 7));
     const shown = wrapped.slice(0, rows);
     if (wrapped.length > rows) shown[rows - 1] = `${shown[rows - 1].slice(0, columns - 3)}...`;
 
-    const height = Math.round(size * 1.5);
-    this.frame(width, rows * height + 2 * pad, columns, rows, {
-      size,
-      height,
-      left: (width - columns * size) / 2,
-      top: pad,
-    });
-    const middle = this.spaced || shown.length <= 2;
-    const offset = middle ? Math.floor((rows - shown.length) / 2) : 0;
+    this.frame(width, rows * height + 2 * pad, columns, rows, { size, height, left: (width - columns * size) / 2, top: pad });
     const values = new Array(columns * rows).fill(' ');
+    const down = short ? (rows - shown.length) / 2 : 0;
+    const across = centred ? Math.floor((columns - longest) / 2) : 0;
     shown.forEach((line, r) => {
-      const indent = this.spaced ? Math.floor((columns - longest) / 2) : 0;
-      for (let c = 0; c < line.length && c + indent < columns; c++) values[(r + offset) * columns + c + indent] = line[c];
+      for (let c = 0; c < line.length && c + across < columns; c++) values[(r + down) * columns + c + across] = line[c];
     });
     this.apply(values);
   }
@@ -121,7 +123,7 @@ export class Board {
     const columnsNeeded = Math.max(1, ...this.grid.map((r) => r.length));
     const small = columnsNeeded < 28;
     const columns = small ? columnsNeeded : columnsNeeded + 2;
-    const tall = Math.max(190, Math.min(380, width * 0.6));
+    const tall = Math.min(this.tallest, Math.max(190, width * 0.6));
     const size = small ? Math.min(38, (width - 24) / columns, (tall + 60) / rowsNeeded) : (width - 8) / columns;
     // A wide picture sits in the middle of a full display, the way real ones look.
     let rows = small ? rowsNeeded : Math.max(rowsNeeded + 2, Math.floor(tall / size));
@@ -247,10 +249,10 @@ export class Board {
       g.fillRect(0, middle, sw, sh);
       if (ch !== ' ') {
         g.fillStyle = COLORS.letters[level];
-        g.font = `600 ${sh * 0.68}px "Overpass Mono", ui-monospace, Menlo, monospace`;
+        g.font = `600 ${Math.min(sh * 0.74, sw * 1.32)}px "Overpass Mono", ui-monospace, Menlo, monospace`;
         g.textAlign = 'center';
         g.textBaseline = 'alphabetic';
-        g.fillText(ch, sw / 2, sh * 0.735);
+        g.fillText(ch, sw / 2, sh * 0.74);
       }
       g.fillStyle = COLORS.hinge;
       g.fillRect(0, middle - Math.max(0.5, sh * 0.012), sw, Math.max(1, sh * 0.03));

@@ -14,12 +14,15 @@
 //
 // Literals are integers: variable v is 2*v when true, 2*v+1 when false.
 
+import { Walker } from './walk.js';
+
 export const SAT = 1;
 export const UNSAT = -1;
 export const UNKNOWN = 0;
 
 const HEADER = 3; // [size, lbd (0 = original clause), used] then the literals
 const NO_REASON = -1;
+const WALK = 100_000; // flips per walk
 
 const now = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
 
@@ -32,6 +35,7 @@ export class Solver {
     this.rephaseEvery = rephaseEvery;
     this.ok = true;
     this.proof = proof;
+    this.seed = seed;
     this.rng = seed >>> 0 || 1;
 
     this.vals = new Int8Array(2 * nVars); // per literal: 1 true, -1 false, 0 open
@@ -45,7 +49,9 @@ export class Solver {
     this.mem = new Int32Array(1 << 16);
     this.memTop = 1; // clause reference 0 is never used
     this.originals = [];
+    this.pairs = []; // two-literal rules
     this.learnts = [];
+    this.walker = null;
     this.wasted = 0;
 
     this.wdat = new Array(2 * nVars);
@@ -127,8 +133,11 @@ export class Solver {
       if (this.propagate() !== 0) return (this.ok = false);
       return true;
     }
-    if (out.length === 2) this.attachBinary(out[0], out[1]);
-    else this.originals.push(this.store(out, 0));
+    if (out.length === 2) {
+      this.attachBinary(out[0], out[1]);
+      this.pairs.push(out);
+    } else this.originals.push(this.store(out, 0));
+    this.walker = null; // it was built for the old set of rules
     return true;
   }
 
@@ -636,22 +645,27 @@ export class Solver {
     }
   }
 
+  /** Start over from the best attempt so far, every other time after a walk around it. */
   rephase() {
     const { phase, best, n } = this;
-    const kind = this.rephases++ % 6;
-    if (kind === 0 || kind === 2 || kind === 4) {
-      for (let v = 0; v < n; v++) if (best[v]) phase[v] = best[v] < 0 ? 1 : 0;
-    } else if (kind === 1) {
-      phase.fill(1);
-    } else if (kind === 3) {
-      for (let v = 0; v < n; v++) phase[v] = this.random() & 1;
-    } else {
-      for (let v = 0; v < n; v++) phase[v] ^= 1;
+    for (let v = 0; v < n; v++) if (best[v]) phase[v] = best[v] < 0 ? 1 : 0;
+    if (this.rephases++ % 2 === 1) {
+      this.walker ||= new Walker(n, this.rules());
+      const on = Uint8Array.from(phase, (p, v) => (this.vals[2 * v] !== 0 ? (this.vals[2 * v] > 0 ? 1 : 0) : 1 - p));
+      this.walker.improve(on, (v) => this.vals[2 * v] !== 0, WALK, () => this.random());
+      for (let v = 0; v < n; v++) phase[v] = 1 - on[v];
     }
     this.target.fill(0);
     this.targetSize = 0;
     this.bestSize = 0;
     this.nextRephase = this.conflicts + this.rephaseEvery * (this.rephases + 1);
+  }
+
+  /** The puzzle itself, without anything learned along the way. */
+  rules() {
+    const out = this.pairs.slice();
+    for (const c of this.originals) out.push(this.mem.subarray(c + HEADER, c + HEADER + this.mem[c]));
+    return out;
   }
 
   static luby(i) {
@@ -688,6 +702,8 @@ export class Solver {
     const deadline = timeLimit === Infinity ? Infinity : now() + timeLimit;
     if (!this.started) {
       this.started = true;
+      // Other seeds begin with a slightly shuffled order, to end up somewhere else.
+      if (this.seed !== 1) for (let v = 0; v < this.n; v++) this.activity[v] += this.random() * 1e-13;
       for (let v = 0; v < this.n; v++) if (this.heapPos[v] < 0) this.heapInsert(v);
     }
 

@@ -1,5 +1,40 @@
 {
   "name": "hindsight-lang",
-  "version": "0.1.0",
-  "type": "module"
+  "version": "1.0.0",
+  "description": "A programming language with time travel. Programs receive answers from their own future and only have to check them.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abtx2323/hindsight.git"
+  },
+  "homepage": "https://abtx2323.github.io/hindsight/",
+  "bin": {
+    "hindsight": "bin/hindsight.js"
+  },
+  "exports": "./src/hindsight.js",
+  "files": [
+    "bin",
+    "examples",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node tools/build.js",
+    "check": "node tools/build.js --check",
+    "start": "node tools/serve.js"
+  },
+  "keywords": [
+    "programming-language",
+    "time-travel",
+    "sat-solver",
+    "constraint-solving",
+    "symbolic-execution",
+    "esolang",
+    "quine",
+    "autogram"
+  ]
 }
